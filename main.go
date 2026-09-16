@@ -6,6 +6,7 @@ import (
 	"task-manager/authorization"
 	"task-manager/handlers"
 	"task-manager/initializers"
+	"task-manager/rate"
 	"time"
 
 	"github.com/gin-contrib/cors"
@@ -34,10 +35,14 @@ func main() {
 		MaxAge:           12 * time.Hour,
 	}))
 
+	limiter := rate.NewRateLimiter(60, time.Minute)
+	r.Use(limiter.LimitMiddleWare())
+	loginLimiter := rate.NewRateLimiter(5, time.Minute)
+
 	// Define the endpoints and their corresponding handler functions
 	// public routes
 	r.POST("/signup", authentication.Signup)
-	r.POST("/login", authentication.Login)
+	r.POST("/login", loginLimiter.LimitMiddleWareWithMessage("Too many login attempts. Please wait a minute and try again."), authentication.Login)
 	r.GET("/validate", authorization.RequireAuth, authentication.Validate)
 
 	// protected routes

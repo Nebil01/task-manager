@@ -617,6 +617,12 @@
       return headers;
     }
 
+    function rateLimitMessage(response, data, fallback) {
+      const retryAfter = Number(data.retry_after_seconds || response.headers.get('Retry-After'));
+      const message = data.error || data.message || fallback;
+      return retryAfter > 0 ? `${message} Try again in ${retryAfter} seconds.` : message;
+    }
+
     async function authFetch(endpoint, options = {}) {
       const headers = {
         ...authHeaders(false),
@@ -822,6 +828,15 @@
 
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
+          if (response.status === 429) {
+            authMessage.textContent = rateLimitMessage(
+              response,
+              data,
+              'Too many login attempts. Please try again later.'
+            );
+            return;
+          }
+
           const errorDetail = data.errors
             ? Object.values(data.errors).join(', ')
             : data.error || data.message;
